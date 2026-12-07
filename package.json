@@ -1,37 +1,73 @@
 {
   "name": "vibe-player",
-  "version": "1.0.0",
+  "version": "1.0.5",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --publish always"
+    "test": "node --test",
+    "build": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
   },
   "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
     "electron": "^31.0.0",
     "electron-builder": "^26.15.3"
   },
   "dependencies": {
-    "electron-updater": "^6.8.9"
+    "@stef-0012/synclyrics": "^2.5.10",
+    "discord-rpc": "^4.0.1",
+    "electron-updater": "^6.8.9",
+    "firebase": "^12.19.0",
+    "hls.js": "^1.7.3",
+    "lyrics-lib": "^2.0.0"
   },
   "build": {
-    "appId": "com.vibe.player",
-    "productName": "Vibe Player",
+    "appId": "com.wavely.player",
+    "productName": "Wavely",
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "*.js",
+      "*.html",
+      "*.ico",
+      "*.png",
+      "sound/**/*",
+      "wallpaper-engine-overlay/**/*",
+      "package.json",
+      "!tests/**/*",
+      "!build/**/*",
+      "!dist/**/*",
+      "!.vscode/**/*",
+      "!*.code-workspace",
+      "!node_modules/@electron-forge/**/*",
+      "!node_modules/.cache/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Wavely"
+    },
     "publish": {
       "provider": "github",
-      "releaseType": "release"
-    },
-    "win": {
-      "target": "nsis"
-    },
-    "mac": {
-      "target": "dmg"
-    },
-    "linux": {
-      "target": "AppImage"
+      "owner": "f1zik645",
+      "repo": "vibe-player"
     }
   },
   "allowScripts": {

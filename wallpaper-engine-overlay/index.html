@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Wavely · Karaoke Wallpaper</title>
+<style>
+:root{color-scheme:dark;--bg:#080910;--ink:#f8f9ff;--muted:rgba(246,247,255,.34);--accent:#a9b9ff;--accent-shadow:rgba(0,0,0,.28);--wallpaper-padding:64px;--motion-blur:5px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif}body{user-select:none;-webkit-font-smoothing:antialiased}
+#app{position:relative;width:100%;height:100%;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-areas:"visual lyrics";gap:clamp(20px,3vw,72px);padding:clamp(18px,3.2vw,var(--wallpaper-padding));background:var(--bg);overflow:hidden;isolation:isolate}
+#app.image-right{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);grid-template-areas:"lyrics visual"}
+#app.text-only{grid-template-columns:minmax(0,1fr);grid-template-areas:"lyrics"}
+.visual-pane{grid-area:visual;position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
+.visual-pane:before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(ellipse,rgba(110,124,200,.18),transparent 68%);filter:blur(26px)}
+#visual{position:relative;display:block;max-width:100%;max-height:94%;width:auto;height:auto;object-fit:contain;opacity:0;transform:translate3d(var(--visual-x,0%),calc(var(--visual-y,0%) + 12px),0) scale(.97);filter:drop-shadow(0 26px 48px rgba(0,0,0,.32));transition:opacity .45s ease,transform .6s cubic-bezier(.2,.75,.2,1)}
+#visual.loaded{opacity:1;transform:translate3d(var(--visual-x,0%),var(--visual-y,0%),0) scale(1)}
+.lyrics-pane{grid-area:lyrics;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;padding:0;mask-image:linear-gradient(transparent 0%,black 13%,black 87%,transparent 100%);-webkit-mask-image:linear-gradient(transparent 0%,black 13%,black 87%,transparent 100%)}
+#trackMeta{position:absolute;top:clamp(14px,3vh,32px);left:var(--wallpaper-padding);right:var(--wallpaper-padding);z-index:2;opacity:.68;font-size:clamp(11px,.8vw,16px);font-weight:650;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyrics{width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;will-change:scroll-position;contain:layout paint}
+.lyric-line{width:100%;flex:none;text-align:left;font-size:clamp(25px,3vw,65px);line-height:1.15;font-weight:780;letter-spacing:-.045em;padding:.32em 0;opacity:.22;color:var(--muted);transform:translate3d(0,9px,0) scale(.988);filter:blur(1.6px);transition:opacity .28s ease,color .28s ease,transform .32s cubic-bezier(.2,.8,.2,1),filter .28s ease;overflow-wrap:anywhere}
+.lyric-line.active{opacity:1;color:var(--ink);transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+.lyric-line.entering{animation:lineEnter .44s cubic-bezier(.16,1,.3,1) both}
+.word{display:inline-block;white-space:pre;opacity:.32;transform:translate3d(0,.12em,0);filter:blur(.3px);transition:opacity .18s ease,color .18s ease,transform .2s cubic-bezier(.2,.8,.2,1),filter .2s ease}
+.lyric-line.active .word.sung{opacity:1;color:var(--ink);transform:translate3d(0,0,0);filter:blur(0)}
+.lyric-line.active .word.current{opacity:1;color:var(--accent);transform:translate3d(0,-.025em,0);filter:blur(0);text-shadow:0 0 28px var(--accent-shadow)}
+.lyric-line.active .word.upcoming{opacity:.45;color:var(--muted);filter:blur(.55px)}
+.plain-text{margin:auto;white-space:pre-wrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(20px,2vw,38px);line-height:1.5;font-weight:650;max-height:72%;color:var(--ink)}
+#emptyState{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:32px;font-size:clamp(15px,1.3vw,24px);color:rgba(255,255,255,.46);letter-spacing:.02em}
+#connectionState{position:absolute;right:20px;bottom:15px;z-index:8;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);opacity:0;transition:opacity .3s ease;pointer-events:none}
+#connectionState.visible{opacity:1}
+@keyframes lineEnter{0%{opacity:0;transform:translate3d(0,20px,0) scale(.975);filter:blur(var(--motion-blur))}65%{opacity:1;filter:blur(.4px)}100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
+@media(max-width:900px){#app,#app.image-right{grid-template-columns:1fr;grid-template-rows:minmax(0,.75fr) minmax(0,1.25fr);grid-template-areas:"visual" "lyrics";gap:12px;padding:20px}#app.text-only{grid-template-rows:minmax(0,1fr)}.visual-pane{min-height:0}.visual-pane:before{inset:10% 24%}#visual{max-height:100%;max-width:80%}.lyrics-pane{padding:8px 18px 20px}#trackMeta{position:static;margin:0 18px 14px}.lyric-line{font-size:clamp(24px,5.4vw,44px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;filter:none!important}}
+/* Native desktop-layer mode: per-pixel transparency allows the existing Windows
+   wallpaper to remain visible under lyrics/artwork. Web/Wallpaper Engine preview
+   keeps its configurable solid background by default. */
+html.desktop-overlay,html.desktop-overlay body{background:transparent!important;background-color:transparent!important}
+html.desktop-overlay #app{background:transparent!important;background-color:transparent!important}
+</style>
+</head>
+<body>
+<main id="app" class="image-left">
+  <section class="visual-pane" aria-hidden="true"><img id="visual" alt="" decoding="async" referrerpolicy="no-referrer"></section>
+  <section class="lyrics-pane" aria-label="Синхронизированный текст песни">
+    <div id="trackMeta"></div>
+    <div id="lyrics"></div>
+    <div id="emptyState">Открой Wavely и включи караоке</div>
+  </section>
+  <div id="connectionState">Wavely connected</div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const desktopOverlayMode = new URLSearchParams(location.search).get('desktop') === '1';
+  if (desktopOverlayMode) document.documentElement.classList.add('desktop-overlay');
+  const PORTS = Array.from({length:10}, (_, i) => 48621 + i);
+  const app = document.getElementById('app');
+  const visual = document.getElementById('visual');
+  const lyricsEl = document.getElementById('lyrics');
+  const metaEl = document.getElementById('trackMeta');
+  const emptyEl = document.getElementById('emptyState');
+  const connectionEl = document.getElementById('connectionState');
+  const state = { track:null, lyrics:[], plainText:'', synced:false, playing:false, positionSec:0, durationSec:0, playbackRate:1, timingOffsetMs:90, updatedAt:Date.now(), layout:'image-left', backgroundColor:'#080910', padding:64, visualOffsetX:0, visualOffsetY:0, visualUrl:'' };
+  let bridgeBase = '';
+  let lastLyricsKey = '';
+  let lastVisualSettingsKey = '';
+  let lyricNodes = [];
+  let lastActiveLine = -1;
+  let lastActiveWord = -1;
+  let scrollTarget = 0;
+  let lastVisualUrl = '';
+  let lastConnectionAt = 0;
+  let lastBridgeScanAt = 0;
+  let stateRequestInFlight = false;
+  let disconnectedAt = 0;
+  let clearedForDisconnect = false;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  function clearStaleStateAfterDisconnect() {
+    if (!disconnectedAt) disconnectedAt = Date.now();
+    if (clearedForDisconnect || Date.now() - disconnectedAt <= 2500) return;
+    clearedForDisconnect = true;
+    Object.assign(state, { track:null, lyrics:[], plainText:'', synced:false, playing:false, positionSec:0, durationSec:0 });
+    lastLyricsKey = '';
+    lastVisualSettingsKey = '';
+    lastVisualUrl = '';
+    lyricsEl.replaceChildren();
+    metaEl.textContent = '';
+    visual.removeAttribute('src');
+    visual.classList.remove('loaded');
+    app.classList.add('text-only');
+    emptyEl.textContent = 'Открой Wavely, чтобы продолжить';
+    emptyEl.style.display = 'grid';
+  }
+  const safeColor = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : '#080910';
+  function contrastPalette(hex) {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    const rgb = match ? [0,2,4].map(i => parseInt(match[1].slice(i,i+2),16)) : [8,9,16];
+    const linear = rgb.map(c => { const v=c/255; return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4); });
+    const lum = .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+    return lum>.42 ? {ink:'#15171c',muted:'rgba(21,23,28,.48)',accent:'#3049b8',shadow:'rgba(0,0,0,.16)'} : {ink:'#f8f9ff',muted:'rgba(248,249,255,.42)',accent:'#b9c6ff',shadow:'rgba(0,0,0,.28)'};
+  }
+  function positionNow() {
+    const elapsed = state.playing ? Math.max(0, Date.now() - state.updatedAt) / 1000 * clamp(Number(state.playbackRate) || 1, .25, 4) : 0;
+    return clamp((Number(state.positionSec) || 0) + elapsed - (clamp(Number(state.timingOffsetMs) || 0, 0, 500) / 1000), 0, state.durationSec > 0 ? state.durationSec : 86400);
+  }
+  function splitWords(text) {
+    return String(text || '').split(/(\s+)/u).filter(Boolean);
+  }
+  function makeLine(line, index) {
+    const el = document.createElement('div');
+    el.className = 'lyric-line';
+    el.dataset.index = String(index);
+    if (state.animationMode === 'line') { el.textContent = String(line.text || ''); return el; }
+    for (const piece of splitWords(line.text)) {
+      if (/^\s+$/u.test(piece)) el.appendChild(document.createTextNode(piece));
+      else {
+        const word = document.createElement('span');
+        word.className = 'word upcoming';
+        word.textContent = piece;
+        el.appendChild(word);
+      }
+    }
+    return el;
+  }
+  function rebuildLyrics() {
+    const key = `${state.lyricsVersion || 0}:${state.synced}:${state.animationMode}`;
+    if (key === lastLyricsKey) return;
+    lastLyricsKey = key;
+    lastActiveLine = -1;
+    lastActiveWord = -1;
+    lyricNodes = [];
+    lyricsEl.replaceChildren();
+    if (state.synced && state.lyrics.length) {
+      const fragment = document.createDocumentFragment();
+      state.lyrics.forEach((line, i) => {
+        const node = makeLine(line, i);
+        lyricNodes.push(node);
+        fragment.appendChild(node);
+      });
+      lyricsEl.appendChild(fragment);
+    } else if (state.plainText.trim()) {
+      const note = document.createElement('div');
+      note.className = 'lyrics-status';
+      note.style.cssText = 'padding:0 0 16px;color:rgba(255,255,255,.45);font-size:clamp(12px,1vw,18px);';
+      note.textContent = 'Текст не отслеживается';
+      const plain = document.createElement('div');
+      plain.className = 'plain-text';
+      plain.textContent = state.plainText;
+      lyricsEl.append(note, plain);
+    }
+  }
+  function activeIndexAt(time) {
+    let low = 0, high = state.lyrics.length - 1, active = -1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (state.lyrics[mid].time <= time) { active = mid; low = mid + 1; }
+      else high = mid - 1;
+    }
+    return active;
+  }
+  function wordIndexAt(index, time) {
+    const line = state.lyrics[index];
+    const node = lyricNodes[index];
+    const words = node ? node.querySelectorAll('.word') : [];
+    if (!line || !words.length) return -1;
+    const next = state.lyrics[index + 1];
+    const gap = next ? Math.max(.12, next.time - line.time) : words.length * .42 + .25;
+    // LRC обычно содержит только строковые таймкоды. Разбивка слов — визуальная оценка,
+    // а не заявка на точную фонемную/словную разметку.
+    const estimated = clamp(words.length * .42 + .16, .65, 7.5);
+    const duration = clamp(gap, .12, estimated);
+    const progress = clamp((time - line.time) / duration, 0, .99999);
+    return Math.floor(progress * words.length);
+  }
+  function centerOn(index) {
+    const node = lyricNodes[index];
+    if (!node) return;
+    scrollTarget = Math.max(0, node.offsetTop - (lyricsEl.clientHeight - node.offsetHeight) / 2);
+  }
+  function frame() {
+    const time = positionNow();
+    if (state.synced && state.lyrics.length) {
+      const index = activeIndexAt(time);
+      if (index !== lastActiveLine) {
+        if (lyricNodes[lastActiveLine]) lyricNodes[lastActiveLine].classList.remove('active');
+        lastActiveLine = index;
+        lastActiveWord = -1;
+        if (lyricNodes[index]) {
+          lyricNodes[index].classList.add('active');
+          lyricNodes[index].classList.remove('entering');
+          void lyricNodes[index].offsetWidth;
+          lyricNodes[index].classList.add('entering');
+          centerOn(index);
+        }
+      }
+      const wordIndex = index >= 0 ? wordIndexAt(index, time) : -1;
+      if (wordIndex !== lastActiveWord) {
+        const node = lyricNodes[index];
+        if (node) {
+          const words = node.querySelectorAll('.word');
+          words.forEach((word, i) => {
+            word.classList.toggle('sung', i < wordIndex);
+            word.classList.toggle('current', i === wordIndex);
+            word.classList.toggle('upcoming', i > wordIndex);
+          });
+        }
+        lastActiveWord = wordIndex;
+      }
+      const diff = scrollTarget - lyricsEl.scrollTop;
+      if (Math.abs(diff) > .5) lyricsEl.scrollTop += diff * .19;
+      else if (diff) lyricsEl.scrollTop = scrollTarget;
+    }
+    requestAnimationFrame(frame);
+  }
+  async function requestState() {
+    if (stateRequestInFlight) return;
+    stateRequestInFlight = true;
+    try {
+    if (!bridgeBase) {
+      lastBridgeScanAt = Date.now();
+      for (const port of PORTS) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/health`, { cache:'no-store' });
+          if (response.ok) { const health = await response.json(); if (health.ok && health.service === 'wavely-karaoke-wallpaper') { bridgeBase = `http://127.0.0.1:${port}`; break; } }
+        } catch {}
+      }
+    }
+    if (!bridgeBase) {
+      if (!disconnectedAt) disconnectedAt = Date.now();
+      connectionEl.textContent = 'Wavely не подключён';
+      connectionEl.classList.add('visible');
+      clearStaleStateAfterDisconnect();
+      return;
+    }
+    try {
+      const response = await fetch(`${bridgeBase}/api/state`, { cache:'no-store' });
+      if (!response.ok) throw new Error('offline');
+      const incoming = await response.json();
+      Object.assign(state, incoming);
+      lastConnectionAt = Date.now();
+      disconnectedAt = 0;
+      clearedForDisconnect = false;
+      connectionEl.textContent = 'Wavely connected';
+      connectionEl.classList.remove('visible');
+      applyVisualSettings();
+      rebuildLyrics();
+    } catch {
+      bridgeBase = '';
+      if (!disconnectedAt) disconnectedAt = Date.now();
+      connectionEl.textContent = 'Ожидание Wavely';
+      connectionEl.classList.add('visible');
+      // When Wavely exits, remove stale lyrics/artwork instead of leaving its last frame stuck.
+      clearStaleStateAfterDisconnect();
+    }
+    } finally {
+      stateRequestInFlight = false;
+    }
+  }
+  function applyVisualSettings() {
+    const color = safeColor(state.backgroundColor);
+    const padding = clamp(Number(state.padding) || 64, 12, 180);
+    const src = state.visualUrl || state.track?.artwork || '';
+    const visualSettingsKey = `${color}:${padding}:${state.layout}:${state.visualOffsetX}:${state.visualOffsetY}:${src}`;
+    if (visualSettingsKey !== lastVisualSettingsKey) {
+      lastVisualSettingsKey = visualSettingsKey;
+      const palette = contrastPalette(color);
+      document.documentElement.style.setProperty('--bg', color);
+      document.documentElement.style.setProperty('--ink', palette.ink);
+      document.documentElement.style.setProperty('--muted', palette.muted);
+      document.documentElement.style.setProperty('--accent', palette.accent);
+      document.documentElement.style.setProperty('--accent-shadow', palette.shadow);
+      document.documentElement.style.setProperty('--wallpaper-padding', `${padding}px`);
+      visual.style.setProperty('--visual-x', `${clamp(Number(state.visualOffsetX) || 0, -100, 100)}%`);
+      visual.style.setProperty('--visual-y', `${clamp(Number(state.visualOffsetY) || 0, -100, 100)}%`);
+      app.classList.toggle('image-right', state.layout === 'image-right');
+      app.classList.toggle('text-only', !src);
+    }
+    if (src !== lastVisualUrl) {
+      lastVisualUrl = src;
+      visual.classList.remove('loaded');
+      if (src) {
+        visual.onload = () => visual.classList.add('loaded');
+        visual.onerror = () => { visual.classList.remove('loaded'); app.classList.add('text-only'); };
+        visual.src = src;
+      } else visual.removeAttribute('src');
+    }
+    const title = state.track?.title || '';
+    const artist = state.track?.artist || '';
+    const metaText = title && artist ? `${artist}  /  ${title}` : (title || artist);
+    if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
+    const hasLyrics = Boolean(state.synced && state.lyrics?.length) || Boolean(String(state.plainText || '').trim());
+    const shouldShowEmpty = !state.track || !hasLyrics;
+    emptyEl.style.display = shouldShowEmpty ? 'grid' : 'none';
+    if (!state.track) emptyEl.textContent = 'Открой Wavely и включи караоке';
+    else if (!hasLyrics) emptyEl.textContent = 'Текст не найден';
+  }
+  setInterval(() => {
+    if (bridgeBase || Date.now() - lastBridgeScanAt >= 1800) requestState();
+  }, 200);
+  requestState();
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) requestState(); });
+})();
+</script>
+</body>
+</html>
